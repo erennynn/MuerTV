@@ -41,8 +41,11 @@ object M3uParser {
 object MuerCatalog {
     private const val PREFS = "muer_tv_lists"
     const val KEY_RADIO_KURDISH = "radio_kurdish_m3u"
+    const val KEY_RADIO_TURKISH = "radio_turkish_m3u"
     const val KEY_RADIO_ALL = "radio_all_m3u"
-    const val KEY_TV = "tv_m3u"
+    const val KEY_TV = "tv_kurdish_m3u"
+    const val KEY_TV_TURKISH = "tv_turkish_m3u"
+    const val KEY_MOVIES = "movies_m3u"
 
     private fun readAsset(context: Context, file: String): String =
         context.assets.open(file).bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -55,13 +58,23 @@ object MuerCatalog {
     fun radiosKurdish(context: Context): List<StreamEntry> =
         M3uParser.parse(importedOrAsset(context, KEY_RADIO_KURDISH, "kurtce-radyolar.m3u"))
 
-    fun radiosAll(context: Context): List<StreamEntry> {
-        val base = M3uParser.parse(importedOrAsset(context, KEY_RADIO_ALL, "radyolar.m3u"))
-        return (base + radiosKurdish(context)).distinctBy { it.url }
-    }
+    fun radiosTurkish(context: Context): List<StreamEntry> =
+        M3uParser.parse(importedOrAsset(context, KEY_RADIO_TURKISH, "radyolar-turkiye.m3u"))
 
-    fun tv(context: Context): List<StreamEntry> =
+    fun radiosAll(context: Context): List<StreamEntry> =
+        (radiosTurkish(context) + radiosKurdish(context)).distinctBy { it.url }
+
+    fun tvKurdish(context: Context): List<StreamEntry> =
         M3uParser.parse(importedOrAsset(context, KEY_TV, "kurtce-tv.m3u"))
+
+    fun tvTurkish(context: Context): List<StreamEntry> =
+        M3uParser.parse(importedOrAsset(context, KEY_TV_TURKISH, "tv-turkiye.m3u"))
+
+    fun movies(context: Context): List<StreamEntry> =
+        M3uParser.parse(importedOrAsset(context, KEY_MOVIES, "film-kanallari.m3u"))
+
+    /** Kept as a compatibility alias for the Kurdish TV list. */
+    fun tv(context: Context): List<StreamEntry> = tvKurdish(context)
 
     fun saveImported(context: Context, key: String, contents: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

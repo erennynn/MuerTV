@@ -41,10 +41,10 @@ class PlaybackService : MediaLibraryService() {
             val items = when (parentId) {
                 "root" -> listOf(
                     folder("kurdish", "Kürtçe Radyolar"),
-                    folder("all", "Diğer Radyolar")
+                    folder("turkey", "Türkiye Radyoları")
                 )
                 "kurdish" -> MuerCatalog.radiosKurdish(this@PlaybackService).map { stationItem(it) }
-                "all" -> MuerCatalog.radiosAll(this@PlaybackService).map { stationItem(it) }
+                "turkey" -> MuerCatalog.radiosTurkish(this@PlaybackService).map { stationItem(it) }
                 else -> emptyList()
             }
             val start = (page * pageSize).coerceIn(0, items.size)
@@ -76,7 +76,7 @@ class PlaybackService : MediaLibraryService() {
             val item = when (mediaId) {
                 "root" -> folder("root", "Muer TV")
                 "kurdish" -> folder("kurdish", "Kürtçe Radyolar")
-                "all" -> folder("all", "Diğer Radyolar")
+                "turkey" -> folder("turkey", "Türkiye Radyoları")
                 else -> MuerCatalog.radiosAll(this@PlaybackService)
                     .firstOrNull { it.id == mediaId }
                     ?.let { stationItem(it) }
