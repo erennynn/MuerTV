@@ -1,4 +1,3 @@
-
 name: Build Muer TV APK
 
 on:
@@ -7,17 +6,17 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
 
 concurrency:
   group: muer-tv-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
-
     steps:
       - name: Kaynak kodu indir
         uses: actions/checkout@v5
@@ -30,8 +29,6 @@ jobs:
 
       - name: Android SDK kur
         uses: android-actions/setup-android@v4
-        with:
-          packages: ''
 
       - name: Android API 36 ve Build Tools kur
         run: |
@@ -45,13 +42,37 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: APK oluştur
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Sürüm numarasını oluştur
+        id: version
+        shell: bash
+        run: |
+          echo "version_name=2.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "version_code=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
 
-      - name: APK dosyasını yükle
+      - name: APK oluştur (sabit imza)
+        run: >-
+          gradle --no-daemon :app:assembleDebug
+          -PciVersionCode=${{ steps.version.outputs.version_code }}
+          -PciVersionName=${{ steps.version.outputs.version_name }}
+
+      - name: Güncelleme APK'sı adını hazırla
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MuerTV.apk
+
+      - name: APK dosyasını Actions yapıtı olarak yükle
         uses: actions/upload-artifact@v4
         with:
           name: MuerTV-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Her kod değişikliğinde sürüm yayınla
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version_name }}
+          name: Muer TV ${{ steps.version.outputs.version_name }}
+          target_commitish: ${{ github.sha }}
+          files: app/build/outputs/apk/debug/MuerTV.apk
+          generate_release_notes: true
+          make_latest: true
