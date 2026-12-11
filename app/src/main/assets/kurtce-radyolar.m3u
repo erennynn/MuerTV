@@ -1,0 +1,17 @@
+#EXTM3U
+#EXTINF:-1 group-title="Kürtçe Radyo",Denge Zelal FM
+https://ssl120.radyotelekom.com.tr:8546/;
+#EXTINF:-1 group-title="Kürtçe Radyo",Radio Kurdi Türkü
+https://radiokurdi.com/stream
+#EXTINF:-1 group-title="Kürtçe Radyo",Radio Kurdi Pop
+https://radiokurdi.com/pop
+#EXTINF:-1 group-title="Kürtçe Radyo",Radio Kurdi Arabesk
+https://radiokurdi.com/erebesk
+#EXTINF:-1 group-title="Kürtçe Radyo • dizin kaydı",Denge Cudi
+https://denge-cudi.stream.laut.fm/denge-cudi?pl=m3u
+#EXTINF:-1 group-title="Kürtçe Radyo • dizin kaydı",Axa Rojava
+https://stream.zeno.fm/h6mn2c8ha8zuv
+#EXTINF:-1 group-title="Kürtçe Radyo • dizin kaydı",Govend Radyo
+https://stream-56.zeno.fm/xzzu8kynq2zuv?zs=nZP7ZCRXQPOpDFenayr0bQ
+#EXTINF:-1 group-title="Kürtçe Radyo • dizin kaydı",Radio Duhok FM
+https://stream-149.zeno.fm/unwq3jdyhmbuv

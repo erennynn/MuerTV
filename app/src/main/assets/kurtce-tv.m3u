@@ -1,0 +1,9 @@
+#EXTM3U
+#EXTINF:-1 group-title="Kürtçe TV",TRT Kurdî
+https://tv-trtkurdi.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 group-title="Resmî canlı sayfa",Rûdaw TV
+https://www.rudaw.net/turkish/live-tv
+#EXTINF:-1 group-title="Resmî canlı sayfa",Kurdistan24 TV
+https://www.kurdistan24.net/tr/live_tv
+#EXTINF:-1 group-title="Bölgesel TV (dil değişebilir)",Diyar TV
+https://live.artidijitalmedya.com/artidijital_diyartv/diyartv/playlist.m3u8

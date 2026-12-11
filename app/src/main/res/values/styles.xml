@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.MuerTV" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#080D1B</item>
+        <item name="android:navigationBarColor">#080D1B</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="colorPrimary">#00DDEB</item>
+        <item name="colorSecondary">#B34CFF</item>
+        <item name="android:colorAccent">#00DDEB</item>
+    </style>
+</resources>

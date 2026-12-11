@@ -1,0 +1,78 @@
+package com.muertv.app
+
+import android.content.Context
+import android.net.Uri
+
+/** A single M3U entry. The source URL is supplied by the playlist publisher. */
+data class StreamEntry(
+    val name: String,
+    val url: String,
+    val group: String = ""
+) {
+    val id: String get() = name.lowercase().replace(Regex("[^a-z0-9]+"), "_") + "_" + url.hashCode().toUInt().toString(16)
+}
+
+object M3uParser {
+    fun parse(text: String): List<StreamEntry> {
+        val result = mutableListOf<StreamEntry>()
+        var name = ""
+        var group = ""
+        text.removePrefix("\uFEFF").lineSequence().forEach { raw ->
+            val line = raw.trim()
+            when {
+                line.startsWith("#EXTINF", ignoreCase = true) -> {
+                    name = line.substringAfterLast(',').trim().ifBlank { "İsimsiz yayın" }
+                    group = Regex("group-title=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
+                        .find(line)?.groupValues?.getOrNull(1).orEmpty()
+                }
+                line.isNotBlank() && !line.startsWith("#") -> {
+                    if (name.isNotBlank() && (line.startsWith("http://") || line.startsWith("https://"))) {
+                        result.add(StreamEntry(name, line, group))
+                    }
+                    name = ""
+                    group = ""
+                }
+            }
+        }
+        return result.distinctBy { it.url }
+    }
+}
+
+object MuerCatalog {
+    private const val PREFS = "muer_tv_lists"
+    const val KEY_RADIO_KURDISH = "radio_kurdish_m3u"
+    const val KEY_RADIO_ALL = "radio_all_m3u"
+    const val KEY_TV = "tv_m3u"
+
+    private fun readAsset(context: Context, file: String): String =
+        context.assets.open(file).bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+    private fun importedOrAsset(context: Context, key: String, file: String): String {
+        val imported = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null)
+        return imported?.takeIf { it.contains("#EXTINF", ignoreCase = true) } ?: readAsset(context, file)
+    }
+
+    fun radiosKurdish(context: Context): List<StreamEntry> =
+        M3uParser.parse(importedOrAsset(context, KEY_RADIO_KURDISH, "kurtce-radyolar.m3u"))
+
+    fun radiosAll(context: Context): List<StreamEntry> {
+        val base = M3uParser.parse(importedOrAsset(context, KEY_RADIO_ALL, "radyolar.m3u"))
+        return (base + radiosKurdish(context)).distinctBy { it.url }
+    }
+
+    fun tv(context: Context): List<StreamEntry> =
+        M3uParser.parse(importedOrAsset(context, KEY_TV, "kurtce-tv.m3u"))
+
+    fun saveImported(context: Context, key: String, contents: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(key, contents).apply()
+    }
+
+    fun isDirectMedia(url: String): Boolean {
+        val value = url.lowercase()
+        return listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".ts", ".mp3", ".aac", ".ogg", ".opus", ".flac")
+            .any { value.contains(it) } || value.contains("/stream") || value.endsWith("/;")
+    }
+
+    fun mediaUri(url: String): Uri = Uri.parse(url)
+}
