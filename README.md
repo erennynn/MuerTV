@@ -1,4 +1,4 @@
-# Muer TV 2.0 — Android / Android Auto
+# Muer TV 2.0.7 — Android / Android Auto
 
 ## Arayüz ve içerik
 - Telefon uygulamasında ayrı kategoriler: Kürtçe Radyo, Türkiye Radyoları, Tüm Radyolar, Kürtçe TV, Türkiye TV, Yabancı TV ve Film Kanalları.
@@ -32,10 +32,5 @@
 2. `.github/workflows/build.yml` dosyasını da yüklediğinizi kontrol edin. Gizli klasör görünmezse GitHub web arayüzünde tam yol ile dosyayı elle oluşturun.
 3. `Actions` içinde `Build Muer TV APK` işlemini izleyin.
 4. Debug APK `MuerTV-debug-apk` yapıtında, otomatik güncelleme APK'sı GitHub Releases bölümünde `MuerTV.apk` olarak bulunur.
-
-## Kullanıcıya ait dosyalar
-- `radyolar-turkiye.m3u`, `kurtce-radyolar.m3u`
-- `tv-turkiye.m3u`, `tv-yabanci.m3u`, `kurtce-tv.m3u`, `film-kanallari.m3u`
-- Orijinal kaynak listeler ayrıca korunur.
 
 Yayınların çevrimiçi kalması yayın sağlayıcılarına bağlıdır. M3U listeleri üçüncü taraf kaynaklardan geldiği için her kanalın her zaman çalışacağı garanti edilemez.
