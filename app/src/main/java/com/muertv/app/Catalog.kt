@@ -45,6 +45,7 @@ object MuerCatalog {
     const val KEY_RADIO_ALL = "radio_all_m3u"
     const val KEY_TV = "tv_kurdish_m3u"
     const val KEY_TV_TURKISH = "tv_turkish_m3u"
+    const val KEY_TV_FOREIGN = "tv_foreign_m3u"
     const val KEY_MOVIES = "movies_m3u"
 
     private fun readAsset(context: Context, file: String): String =
@@ -69,6 +70,9 @@ object MuerCatalog {
 
     fun tvTurkish(context: Context): List<StreamEntry> =
         M3uParser.parse(importedOrAsset(context, KEY_TV_TURKISH, "tv-turkiye.m3u"))
+
+    fun tvForeign(context: Context): List<StreamEntry> =
+        M3uParser.parse(importedOrAsset(context, KEY_TV_FOREIGN, "tv-yabanci.m3u"))
 
     fun movies(context: Context): List<StreamEntry> =
         M3uParser.parse(importedOrAsset(context, KEY_MOVIES, "film-kanallari.m3u"))

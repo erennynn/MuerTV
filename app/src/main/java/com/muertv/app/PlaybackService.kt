@@ -2,6 +2,8 @@ package com.muertv.app
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
@@ -26,9 +28,8 @@ class PlaybackService : MediaLibraryService() {
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            return Futures.immediateFuture(LibraryResult.ofItem(folder("root", "Muer TV"), params))
-        }
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(folder("root", "Muer TV • Radyo"), params))
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -38,20 +39,21 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val all = MuerCatalog.radiosAll(this@PlaybackService)
             val items = when (parentId) {
                 "root" -> listOf(
-                    folder("kurdish", "Kürtçe Radyolar"),
-                    folder("turkey", "Türkiye Radyoları")
+                    folder("all_radios", "📻 Tüm Radyolar"),
+                    folder("turkey_radios", "🇹🇷 Türkiye Radyoları"),
+                    folder("kurdish_radios", "🟣 Kürtçe Radyolar")
                 )
-                "kurdish" -> MuerCatalog.radiosKurdish(this@PlaybackService).map { stationItem(it) }
-                "turkey" -> MuerCatalog.radiosTurkish(this@PlaybackService).map { stationItem(it) }
+                "all_radios" -> all.map { stationItem(it) }
+                "turkey_radios" -> MuerCatalog.radiosTurkish(this@PlaybackService).map { stationItem(it) }
+                "kurdish_radios" -> MuerCatalog.radiosKurdish(this@PlaybackService).map { stationItem(it) }
                 else -> emptyList()
             }
             val start = (page * pageSize).coerceIn(0, items.size)
             val end = (start + pageSize).coerceIn(start, items.size)
-            return Futures.immediateFuture(
-                LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(start, end)), params)
-            )
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(start, end)), params))
         }
 
         override fun onSearch(
@@ -60,9 +62,22 @@ class PlaybackService : MediaLibraryService() {
             query: String,
             params: LibraryParams?
         ): ListenableFuture<LibraryResult<Void>> {
-            val matches = MuerCatalog.radiosAll(this@PlaybackService)
-                .filter { it.name.contains(query, ignoreCase = true) }
-                .map { stationItem(it) }
+            val normalized = normalizeQuery(query)
+            val allStations = MuerCatalog.radiosAll(this@PlaybackService)
+            val namedMatches = allStations.filter { normalizeQuery(it.name).contains(normalized) && normalized.length >= 2 }
+            val categoryStations = when {
+                normalized.contains("turkiye") || normalized.contains("turkce") || normalized == "turk" ->
+                    MuerCatalog.radiosTurkish(this@PlaybackService)
+                normalized.contains("kurtce") || normalized.contains("kurdi") || normalized.contains("kurdish") ->
+                    MuerCatalog.radiosKurdish(this@PlaybackService)
+                else -> null
+            }
+            val matches = when {
+                normalized.isBlank() || normalized == "radyo" || normalized == "radyolar" || normalized == "tum radyolar" -> allStations
+                namedMatches.isNotEmpty() -> namedMatches
+                categoryStations != null -> categoryStations
+                else -> allStations.filter { normalizeQuery(it.name).contains(normalized) || normalizeQuery(it.group).contains(normalized) }
+            }.map { stationItem(it) }
             searchResults["${browser.packageName}:$query"] = matches
             session.notifySearchResultChanged(browser, query, matches.size, params)
             return Futures.immediateFuture(LibraryResult.ofVoid(params))
@@ -74,18 +89,14 @@ class PlaybackService : MediaLibraryService() {
             mediaId: String
         ): ListenableFuture<LibraryResult<MediaItem>> {
             val item = when (mediaId) {
-                "root" -> folder("root", "Muer TV")
-                "kurdish" -> folder("kurdish", "Kürtçe Radyolar")
-                "turkey" -> folder("turkey", "Türkiye Radyoları")
-                else -> MuerCatalog.radiosAll(this@PlaybackService)
-                    .firstOrNull { it.id == mediaId }
-                    ?.let { stationItem(it) }
+                "root" -> folder("root", "Muer TV • Radyo")
+                "all_radios" -> folder("all_radios", "📻 Tüm Radyolar")
+                "turkey_radios" -> folder("turkey_radios", "🇹🇷 Türkiye Radyoları")
+                "kurdish_radios" -> folder("kurdish_radios", "🟣 Kürtçe Radyolar")
+                else -> MuerCatalog.radiosAll(this@PlaybackService).firstOrNull { it.id == mediaId }?.let { stationItem(it) }
             }
-            val result = if (item != null) {
-                LibraryResult.ofItem(item, null)
-            } else {
-                LibraryResult.ofError<MediaItem>(LibraryResult.RESULT_ERROR_BAD_VALUE)
-            }
+            val result = if (item != null) LibraryResult.ofItem(item, null)
+                else LibraryResult.ofError<MediaItem>(LibraryResult.RESULT_ERROR_BAD_VALUE)
             return Futures.immediateFuture(result)
         }
 
@@ -100,15 +111,17 @@ class PlaybackService : MediaLibraryService() {
             val items = searchResults["${browser.packageName}:$query"].orEmpty()
             val start = (page * pageSize).coerceIn(0, items.size)
             val end = (start + pageSize).coerceIn(start, items.size)
-            return Futures.immediateFuture(
-                LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(start, end)), params)
-            )
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(start, end)), params))
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        player = ExoPlayer.Builder(this).build()
+        player = ExoPlayer.Builder(this)
+            .setHandleAudioBecomingNoisy(true)
+            .setAudioAttributes(AudioAttributes.DEFAULT, true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
         val launchIntent = Intent(this, MainActivity::class.java)
         val sessionActivity = PendingIntent.getActivity(
             this, 0, launchIntent,
@@ -128,29 +141,24 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
+
+    private fun normalizeQuery(value: String): String = value.lowercase(java.util.Locale("tr", "TR"))
+        .replace('ı', 'i').replace('î', 'i').replace('û', 'u').replace('ê', 'e')
+        .replace('ş', 's').replace('ğ', 'g').replace('ü', 'u').replace('ö', 'o').replace('ç', 'c')
+        .replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+
     private fun folder(id: String, title: String): MediaItem =
-        MediaItem.Builder()
-            .setMediaId(id)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setIsBrowsable(true)
-                    .setIsPlayable(false)
-                    .build()
-            )
-            .build()
+        MediaItem.Builder().setMediaId(id).setMediaMetadata(
+            MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).build()
+        ).build()
 
     private fun stationItem(entry: StreamEntry): MediaItem =
-        MediaItem.Builder()
-            .setMediaId(entry.id)
-            .setUri(entry.url)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(entry.name)
-                    .setArtist("Muer TV • Radyo")
-                    .setIsBrowsable(false)
-                    .setIsPlayable(true)
-                    .build()
-            )
-            .build()
+        MediaItem.Builder().setMediaId(entry.id).setUri(entry.url).setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(entry.name)
+                .setArtist(if (MuerCatalog.radiosKurdish(this).any { it.id == entry.id }) "Kürtçe Radyo" else "Türkiye Radyosu")
+                .setIsBrowsable(false)
+                .setIsPlayable(true)
+                .build()
+        ).build()
 }

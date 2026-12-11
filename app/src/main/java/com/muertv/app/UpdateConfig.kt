@@ -1,8 +1,9 @@
 package com.muertv.app
 
-/** Set these to the owner and repository where GitHub Releases will host MuerTV.apk. */
+/** Repository identity is injected by GitHub Actions at build time. */
 object UpdateConfig {
-    const val GITHUB_OWNER = "GITHUB_KULLANICI_ADIN"
-    const val GITHUB_REPO = "MuerTV"
+    private val repoParts: List<String> = BuildConfig.GITHUB_REPOSITORY.split("/")
+    val GITHUB_OWNER: String get() = repoParts.getOrNull(0).orEmpty()
+    val GITHUB_REPO: String get() = repoParts.getOrNull(1).orEmpty()
     const val APK_ASSET_NAME = "MuerTV.apk"
 }

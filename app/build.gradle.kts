@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val ciVersionCode = providers.gradleProperty("ciVersionCode").orNull?.toIntOrNull() ?: 1002
+val ciVersionName = providers.gradleProperty("ciVersionName").orNull ?: "2.0.0"
+val githubRepository = System.getenv("GITHUB_REPOSITORY") ?: ""
+
 android {
     namespace = "com.muertv.app"
     compileSdk = 36
@@ -11,8 +15,24 @@ android {
         applicationId = "com.muertv.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = ciVersionCode
+        versionName = ciVersionName
+        buildConfigField("String", "GITHUB_REPOSITORY", "\"${githubRepository}\"")
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("keystore/muer-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     compileOptions {
@@ -20,7 +40,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { viewBinding = false }
+    buildFeatures {
+        viewBinding = false
+        buildConfig = true
+    }
 }
 
 dependencies {

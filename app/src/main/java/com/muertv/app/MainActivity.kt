@@ -31,6 +31,9 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
+import android.graphics.Paint
 import android.provider.Settings
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -89,6 +92,13 @@ class MainActivity : AppCompatActivity() {
     private var pendingUpdateFile: File? = null
     private var updatePromptShown = false
     private var activeTvTarget = MuerCatalog.KEY_TV
+    private val updateHandler = Handler(Looper.getMainLooper())
+    private val updatePoller = object : Runnable {
+        override fun run() {
+            checkForUpdates(false)
+            updateHandler.postDelayed(this, 10 * 60 * 1000L)
+        }
+    }
 
     private val openM3u = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@registerForActivityResult
@@ -153,6 +163,10 @@ class MainActivity : AppCompatActivity() {
         heading.addView(label("Muer TV", 24, white, true))
         heading.addView(label("Radyo • TV • Film • Araç modu", 12, muted, false))
         header.addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val support = button("✉", false) { showSupportDialog() }
+        support.minWidth = dp(44)
+        support.contentDescription = "Destek"
+        header.addView(support, LinearLayout.LayoutParams(dp(46), dp(46)).apply { setMargins(0, 0, dp(6), 0) })
         val voice = button("🎙", true) { startVoiceInput() }
         voice.minWidth = dp(54)
         header.addView(voice, LinearLayout.LayoutParams(dp(58), dp(48)))
@@ -203,47 +217,72 @@ class MainActivity : AppCompatActivity() {
         addFeature(column, "📻  Kürtçe radyo", "Kürtçe istasyonlar") { showRadio(true) }
         addFeature(column, "📻  Türkiye radyoları", "Yüklediğin dosyadaki 126 radyo kaydı") { showRadio(false) }
         addFeature(column, "📺  Kürtçe TV", "Kürtçe yayın listesi") { showTv() }
-        addFeature(column, "📺  Türkiye TV", "Yüklediğin dosyadaki 165 TV kaydı") { showTurkishTv() }
-        addFeature(column, "🎬  Film kanalları", "Kaynak dosyada Film grubunda bulunan 6 kanal") { showMovies() }
+        addFeature(column, "📺  Türkiye TV", "Ulusal, haber, spor, müzik ve diğer gruplar") { showTurkishTv() }
+        addFeature(column, "🌍  Yabancı TV", "Kaynak listedeki yurt dışı yayınları") { showForeignTv() }
+        addFeature(column, "🎬  Film kanalları", "Kaynak dosyada Film grubunda bulunan yayınlar") { showMovies() }
         addFeature(column, "📍  Arabam nerede?", "Park ettiğin konumu kaydet ve haritada aç") { showCar() }
         addFeature(column, "🎙  Muer sesli asistan", "Mikrofonu aç, Muer diye seslen ve komut ver") { showAssistant() }
         addText(column, "Araç modu", 18, cyan, true)
-        addText(column, "Android Auto'da radyo sesi kullanılabilir. Video/film bölümü sürüş sırasında araç ekranında gösterilmez.", 13, muted)
+        addText(column, "Android Auto'da tüm radyo listeleri, klasörler ve sesli arama bulunur. Telefon ekranı kapansa da radyo, medya servisi üzerinden çalmaya devam eder. TV ve film video oynatımı araç ekranında sunulmaz.", 13, muted)
     }
 
-    private fun showRadio(kurdishOnly: Boolean) {
+    private fun showRadio(kurdishOnly: Boolean) = showRadioCatalog(if (kurdishOnly) "kurdish" else "turkey")
+
+    private fun showAllRadio() = showRadioCatalog("all")
+
+    private fun showRadioCatalog(mode: String) {
         releaseTvPlayer()
-        radioKurdishMode = kurdishOnly
+        radioKurdishMode = mode == "kurdish"
         val column = pageColumn()
-        addText(column, if (kurdishOnly) "Kürtçe Radyo" else "Türkiye Radyoları", 22, white, true)
-        addText(column, "Android Auto'da da kullanılabilen ses yayınları", 13, muted)
+        val title = when (mode) { "all" -> "📻 Tüm Radyolar"; "kurdish" -> "🟣 Kürtçe Radyo"; else -> "🔵 Türkiye Radyoları" }
+        addText(column, title, 22, white, true)
+        addText(column, "Araçta Android Auto üzerinden de dinleyebilirsin.", 13, muted)
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        tabs.addView(button("Kürtçe", kurdishOnly) { showRadio(true) }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(0, 0, dp(6), 0) })
-        tabs.addView(button("Türkiye", !kurdishOnly) { showRadio(false) }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(6), 0, 0, 0) })
+        tabs.addView(button("Tümü", mode == "all") { showAllRadio() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(0, 0, dp(4), 0) })
+        tabs.addView(button("Kürtçe", mode == "kurdish") { showRadio(true) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        tabs.addView(button("Türkiye", mode == "turkey") { showRadio(false) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, 0, 0) })
         column.addView(tabs)
-        val targetKey = if (kurdishOnly) MuerCatalog.KEY_RADIO_KURDISH else MuerCatalog.KEY_RADIO_TURKISH
+        val targetKey = if (mode == "kurdish") MuerCatalog.KEY_RADIO_KURDISH else MuerCatalog.KEY_RADIO_TURKISH
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(button("Listeyi yenile", false) { showRadio(kurdishOnly) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(0, 0, dp(5), 0) })
+        actions.addView(button("Yenile", false) { showRadioCatalog(mode) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(0, 0, dp(5), 0) })
         actions.addView(button("M3U içe aktar", false) {
             importTarget = targetKey
             openM3u.launch(arrayOf("*/*"))
         }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(5), 0, 0, 0) })
         column.addView(actions)
-        column.addView(button("İnternetten M3U bağlantısı ile güncelle", false) {
-            showM3uUrlDialog(targetKey)
-        })
-        val stations = if (kurdishOnly) MuerCatalog.radiosKurdish(this) else MuerCatalog.radiosTurkish(this)
+        column.addView(button("İnternetten M3U bağlantısı ile güncelle", false) { showM3uUrlDialog(targetKey) })
+        val stations = when (mode) {
+            "all" -> MuerCatalog.radiosAll(this)
+            "kurdish" -> MuerCatalog.radiosKurdish(this)
+            else -> MuerCatalog.radiosTurkish(this)
+        }
         addText(column, "${stations.size} istasyon", 13, cyan, true)
         addNowPlaying(column)
-        stations.forEach { station ->
-            val row = rowCard()
-            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(8), dp(10)) }
-            info.addView(label(station.name, 15, white, true))
-            info.addView(label(station.group.ifBlank { if (kurdishOnly) "Kürtçe radyo" else "Türkiye radyosu" }, 11, muted, false))
-            row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(button("▶", true) { playRadio(station) }, LinearLayout.LayoutParams(dp(62), dp(46)))
-            column.addView(row)
+        val search = searchField("🔎  Radyo adı veya kategori ara")
+        column.addView(search)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(list)
+        fun render(query: String) {
+            list.removeAllViews()
+            val normalizedQuery = normalizeSpeech(query)
+            val filtered = stations.filter { normalizeSpeech(it.name).contains(normalizedQuery) || normalizeSpeech(it.group).contains(normalizedQuery) }
+            if (filtered.isEmpty()) addText(list, "Eşleşen radyo bulunamadı.", 14, muted)
+            filtered.forEach { station ->
+                val row = rowCard()
+                val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(8), dp(10)) }
+                info.addView(label(station.name, 15, white, true))
+                info.addView(label(station.group.ifBlank { if (mode == "kurdish") "Kürtçe radyo" else "Türkiye radyosu" }, 11, muted, false))
+                row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(button("▶", true) { playRadio(station) }, LinearLayout.LayoutParams(dp(62), dp(46)))
+                list.addView(row)
+            }
         }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        render("")
     }
 
     private fun addNowPlaying(column: LinearLayout) {
@@ -286,11 +325,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showTv() = showTvCatalog("Kürtçe TV", MuerCatalog.tvKurdish(this), MuerCatalog.KEY_TV, "Kürtçe TV listesi")
+    private fun showTv() = showTvCatalog("🟣 Kürtçe TV", MuerCatalog.tvKurdish(this), MuerCatalog.KEY_TV, "Kürtçe TV")
 
-    private fun showTurkishTv() = showTvCatalog("Türkiye TV", MuerCatalog.tvTurkish(this), MuerCatalog.KEY_TV_TURKISH, "Türkiye TV listesi")
+    private fun showTurkishTv() = showTvCatalog("🔵 Türkiye TV", MuerCatalog.tvTurkish(this), MuerCatalog.KEY_TV_TURKISH, "Türkiye TV")
 
-    private fun showMovies() = showTvCatalog("Film Kanalları", MuerCatalog.movies(this), MuerCatalog.KEY_MOVIES, "Film kanalları listesi")
+    private fun showForeignTv() = showTvCatalog("🌍 Yabancı TV", MuerCatalog.tvForeign(this), MuerCatalog.KEY_TV_FOREIGN, "Yabancı TV")
+
+    private fun showMovies() = showTvCatalog("🎬 Film Kanalları", MuerCatalog.movies(this), MuerCatalog.KEY_MOVIES, "Film")
 
     private fun showTvCatalog(title: String, channels: List<StreamEntry>, targetKey: String, description: String) {
         activeTvTarget = targetKey
@@ -298,11 +339,17 @@ class MainActivity : AppCompatActivity() {
         val column = pageColumn()
         addText(column, title, 22, white, true)
         addText(column, "${channels.size} yayın kaydı. Yayınların çalışması kanal sağlayıcısına bağlıdır.", 13, muted)
+        val tabsScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        tabs.addView(button("Kürtçe", targetKey == MuerCatalog.KEY_TV) { showTv() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(0, 0, dp(4), 0) })
-        tabs.addView(button("Türkiye", targetKey == MuerCatalog.KEY_TV_TURKISH) { showTurkishTv() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
-        tabs.addView(button("Filmler", targetKey == MuerCatalog.KEY_MOVIES) { showMovies() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(4), 0, 0, 0) })
-        column.addView(tabs)
+        fun tab(text: String, selected: Boolean, action: () -> Unit) {
+            tabs.addView(button(text, selected, action), LinearLayout.LayoutParams(dp(116), dp(44)).apply { setMargins(0, 0, dp(6), 0) })
+        }
+        tab("🟣 Kürtçe", targetKey == MuerCatalog.KEY_TV) { showTv() }
+        tab("🔵 Türkiye", targetKey == MuerCatalog.KEY_TV_TURKISH) { showTurkishTv() }
+        tab("🌍 Yabancı", targetKey == MuerCatalog.KEY_TV_FOREIGN) { showForeignTv() }
+        tab("🎬 Filmler", targetKey == MuerCatalog.KEY_MOVIES) { showMovies() }
+        tabsScroll.addView(tabs)
+        column.addView(tabsScroll)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("Listeyi yenile", false) { refreshContent(targetKey) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(0, 0, dp(5), 0) })
         actions.addView(button("M3U içe aktar", false) {
@@ -311,14 +358,57 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(5), 0, 0, 0) })
         column.addView(actions)
         column.addView(button("İnternetten M3U bağlantısı ile güncelle", false) { showM3uUrlDialog(targetKey) })
-        channels.forEach { channel ->
-            val row = rowCard()
-            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(8), dp(10)) }
-            info.addView(label(channel.name, 15, white, true))
-            info.addView(label(channel.group.ifBlank { description }, 11, muted, false))
-            row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(button("Aç", true) { playTv(channel) }, LinearLayout.LayoutParams(dp(70), dp(46)))
-            column.addView(row)
+        val search = searchField("🔎  Kanal adı veya kategori ara")
+        column.addView(search)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(list)
+        fun render(query: String) {
+            list.removeAllViews()
+            val normalizedQuery = normalizeSpeech(query)
+            val filtered = channels.filter { normalizeSpeech(it.name).contains(normalizedQuery) || normalizeSpeech(it.group).contains(normalizedQuery) }
+            if (filtered.isEmpty()) {
+                addText(list, "Eşleşen kanal bulunamadı.", 14, muted)
+                return
+            }
+            if (query.isBlank() && (targetKey == MuerCatalog.KEY_TV_TURKISH || targetKey == MuerCatalog.KEY_TV_FOREIGN)) {
+                filtered.groupBy { it.group.ifBlank { "Diğer" } }.forEach { (group, grouped) ->
+                    addText(list, "${tvGroupIcon(group)}  $group", 16, cyan, true)
+                    grouped.forEach { channel -> addChannelRow(list, channel, description) }
+                }
+            } else {
+                filtered.forEach { channel -> addChannelRow(list, channel, description) }
+            }
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        render("")
+    }
+
+    private fun addChannelRow(parent: LinearLayout, channel: StreamEntry, description: String) {
+        val row = rowCard()
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(8), dp(10)) }
+        info.addView(label(channel.name, 15, white, true))
+        info.addView(label(channel.group.ifBlank { description }, 11, muted, false))
+        row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(button("Aç", true) { playTv(channel) }, LinearLayout.LayoutParams(dp(70), dp(46)))
+        parent.addView(row)
+    }
+
+    private fun tvGroupIcon(group: String): String {
+        val g = normalizeSpeech(group)
+        return when {
+            g.contains("haber") -> "📰"
+            g.contains("spor") -> "⚽"
+            g.contains("muzik") -> "🎵"
+            g.contains("cocuk") -> "🧸"
+            g.contains("belgesel") -> "🌿"
+            g.contains("dini") -> "🕌"
+            g.contains("yurt disi") -> "🌍"
+            g.contains("film") -> "🎬"
+            else -> "📺"
         }
     }
 
@@ -328,6 +418,7 @@ class MainActivity : AppCompatActivity() {
             MuerCatalog.KEY_RADIO_TURKISH -> showRadio(false)
             MuerCatalog.KEY_TV -> showTv()
             MuerCatalog.KEY_TV_TURKISH -> showTurkishTv()
+            MuerCatalog.KEY_TV_FOREIGN -> showForeignTv()
             MuerCatalog.KEY_MOVIES -> showMovies()
             else -> showHome()
         }
@@ -562,18 +653,18 @@ class MainActivity : AppCompatActivity() {
         releaseTvPlayer()
         val column = pageColumn()
         addText(column, "Muer sesli asistan", 22, white, true)
-        addText(column, "Mikrofon düğmesine dokun ve ‘Muer’ diye seslen. Muer ‘Sizi dinliyorum Efendim’ dedikten sonra komutunu söyle.", 14, muted)
-        column.addView(button("🎙  Muer'i çağır", true) { startVoiceInput() })
+        addText(column, "Mikrofona dokunup ‘Hey’ veya ‘Muer’ de; istersen doğrudan komutunu da söyle. ‘Hey’ veya ‘Muer’ tek başına söylenince ‘Sizi dinliyorum Efendim’ diye cevap verir.", 14, muted)
+        column.addView(button("🎙  Hey / Muer", true) { startVoiceInput() })
         addText(column, "Örnek komutlar", 17, cyan, true)
         listOf(
-            "Muer, Türkiye radyolarını aç",
-            "Muer, Kürtçe radyo aç",
-            "Muer, TRT Kurdî aç",
-            "Muer, TRT 1 aç",
-            "Muer, film kanallarını aç",
-            "Muer, arabam nerede?",
-            "Muer, radyoyu durdur",
-            "Muer, ayarları aç"
+            "Hey, Türkiye radyolarını aç",
+            "Hey, Kürtçe radyo aç",
+            "TRT Kurdî aç",
+            "TRT 1 aç",
+            "Film kanallarını aç",
+            "Arabam nerede?",
+            "Radyoyu durdur",
+            "Ayarları aç"
         ).forEach { addText(column, "•  $it", 14, white) }
         addText(column, "Gizlilik: Mikrofon, düğmeye bastığında açılır. Uygulama kapalıyken sürekli arka planda dinleme yapılmaz.", 12, muted)
     }
@@ -591,7 +682,7 @@ class MainActivity : AppCompatActivity() {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "Muer diye seslen veya komutunu söyle")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Hey, Muer veya doğrudan komutunu söyle")
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
             startActivityForResult(intent, 503)
@@ -610,12 +701,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleVoiceCommand(raw: String) {
         val normalizedRaw = normalizeSpeech(raw)
-        val hasWakeWord = Regex("\\bmuer\\b").containsMatchIn(normalizedRaw) || normalizedRaw.contains("muer")
-        val command = normalizedRaw.replace("muer", "").trim()
-        if (!hasWakeWord && !assistantAwaitingCommand) {
-            speak("Komut vermek için önce Muer diye seslen.")
-            return
-        }
+        val hasWakeWord = Regex("\\b(hey|muer)\\b").containsMatchIn(normalizedRaw)
+        val command = normalizedRaw.replace(Regex("\\b(hey|muer)\\b"), " ").replace(Regex("\\s+"), " ").trim()
+        // A bare Hey/Muer is the wake phrase; any other phrase spoken after tapping the mic is a direct command.
         if (hasWakeWord && command.isBlank()) {
             assistantAwaitingCommand = true
             speakAndListen("Sizi dinliyorum Efendim")
@@ -668,6 +756,10 @@ class MainActivity : AppCompatActivity() {
                     speak("Türkiye TV listesini açtım.")
                 }
             }
+            command.contains("yabanci tv") || command.contains("foreign tv") -> {
+                showForeignTv()
+                speak("Yabancı TV listesini açtım.")
+            }
             command.contains("trt kurdi") || command.contains("rudaw") || command.contains("kurdistan24") || command.contains("diyar tv") || command.contains("kurtce tv") -> {
                 val channels = MuerCatalog.tvKurdish(this)
                 val requested = channels.firstOrNull { channel ->
@@ -681,6 +773,10 @@ class MainActivity : AppCompatActivity() {
                     showTv()
                     speak("Kürtçe TV listesini açtım.")
                 }
+            }
+            command.contains("tum radyo") || command.contains("butun radyo") -> {
+                showAllRadio()
+                speak("Tüm radyo listelerini açtım.")
             }
             command.contains("turkiye radyo") || command.contains("turkce radyo") -> {
                 showRadio(false)
@@ -734,20 +830,44 @@ class MainActivity : AppCompatActivity() {
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "muer_${System.currentTimeMillis()}")
     }
 
+    private fun showSupportDialog() {
+        val email = TextView(this).apply {
+            text = "nuyaneren00@gmail.com"
+            textSize = 17f
+            setTextColor(cyan)
+            paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+            setPadding(dp(24), dp(18), dp(24), dp(18))
+            setOnClickListener {
+                val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:nuyaneren00@gmail.com?subject=Muer%20TV%20Destek"))
+                val gmail = mail.setPackage("com.google.android.gm")
+                try {
+                    if (gmail.resolveActivity(packageManager) != null) startActivity(gmail)
+                    else startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:nuyaneren00@gmail.com?subject=Muer%20TV%20Destek")))
+                } catch (_: Exception) { toast("E-posta uygulaması bulunamadı") }
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Destek")
+            .setView(email)
+            .setPositiveButton("Kapat", null)
+            .show()
+    }
+
     private fun showSettings() {
         releaseTvPlayer()
         val column = pageColumn()
         addText(column, "Ayarlar", 22, white, true)
         addText(column, "Uygulama bilgileri ve güncellemeler", 13, muted)
-        val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.0"
+        val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "2.0.0"
         addText(column, "Muer TV sürümü: $version", 15, cyan, true)
         column.addView(button("Yeni sürüm var mı?", true) { checkForUpdates(true) })
         column.addView(button("Katkıda bulunanlar", false) { showContributors() })
         addText(column, "İçerik dosyaları", 17, cyan, true)
         addText(column, "radyolar-turkiye.m3u • Türkiye radyo listesi", 13, white)
-        addText(column, "tv-turkiye.m3u • Türkiye TV listesi", 13, white)
+        addText(column, "tv-turkiye.m3u • Türkiye kanalları ve tür grupları", 13, white)
+        addText(column, "tv-yabanci.m3u • Yurt dışı kanalları", 13, white)
         addText(column, "kurtce-radyolar.m3u ve kurtce-tv.m3u • Kürtçe yayınlar", 13, white)
-        addText(column, "film-kanallari.m3u • Kaynak listedeki Film grubu", 13, white)
+        addText(column, "film-kanallari.m3u • Film grubu yayınları", 13, white)
         addText(column, "Güncelleme bildirimi, GitHub Releases bölümünde daha yeni sürüm ve MuerTV.apk bulunduğunda gösterilir.", 12, muted)
     }
 
@@ -782,8 +902,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkForUpdates(showNoUpdateMessage: Boolean) {
-        if (UpdateConfig.GITHUB_OWNER == "GITHUB_KULLANICI_ADIN" || UpdateConfig.GITHUB_REPO.isBlank()) {
-            if (showNoUpdateMessage) toast("Önce UpdateConfig.kt dosyasına GitHub kullanıcı adını yazmalısın.")
+        val updatePrefs = getSharedPreferences("muer_updates", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val lastCheck = updatePrefs.getLong("last_check", 0L)
+        if (!showNoUpdateMessage && now - lastCheck < 5 * 60 * 1000L) return
+        updatePrefs.edit().putLong("last_check", now).apply()
+        if (UpdateConfig.GITHUB_OWNER.isBlank() || UpdateConfig.GITHUB_REPO.isBlank()) {
+            if (showNoUpdateMessage) toast("Bu APK GitHub Actions deposundan üretilmemiş; otomatik güncelleme adresi bulunamadı.")
             return
         }
         Thread {
@@ -808,7 +933,7 @@ class MainActivity : AppCompatActivity() {
                         if (name.equals(UpdateConfig.APK_ASSET_NAME, true)) break
                     }
                 }
-                val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.0"
+                val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "2.0.0"
                 val availableUrl = apkUrl ?: throw IllegalStateException("Release içine MuerTV.apk eklenmemiş")
                 if (compareVersions(latestTag, current) > 0) {
                     runOnUiThread {
@@ -905,6 +1030,17 @@ class MainActivity : AppCompatActivity() {
         parent.addView(card)
     }
 
+    private fun searchField(hintText: String): EditText = EditText(this).apply {
+        hint = hintText
+        setHintTextColor(muted)
+        setTextColor(white)
+        textSize = 14f
+        singleLine = true
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+        background = rounded(panel, 14)
+        inputType = InputType.TYPE_CLASS_TEXT
+    }
+
     private fun rowCard(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -961,11 +1097,19 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        checkForUpdates(false)
+        updateHandler.removeCallbacks(updatePoller)
+        updateHandler.postDelayed(updatePoller, 10 * 60 * 1000L)
         val file = pendingUpdateFile
         if (file != null && file.exists() && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls())) {
             pendingUpdateFile = null
             installUpdate(file)
         }
+    }
+
+    override fun onPause() {
+        updateHandler.removeCallbacks(updatePoller)
+        super.onPause()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -981,6 +1125,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        updateHandler.removeCallbacks(updatePoller)
         releaseTvPlayer()
         tts?.stop()
         tts?.shutdown()

@@ -1,63 +1,41 @@
-# Muer TV — Android project
+# Muer TV 2.0 — Android / Android Auto
 
-Muer TV is a Turkish-language Android radio and TV directory/player project. It includes the supplied playlists from the uploaded ManOs Player archive, separated into categories.
+## Arayüz ve içerik
+- Telefon uygulamasında ayrı kategoriler: Kürtçe Radyo, Türkiye Radyoları, Tüm Radyolar, Kürtçe TV, Türkiye TV, Yabancı TV ve Film Kanalları.
+- Radyo ve TV sayfalarında isim/kategori araması.
+- Türkiye TV listesinde Haber, Spor, Müzik, Çocuk, Belgesel ve diğer M3U grup başlıkları ikonlarla ayrılır.
+- Yurt dışı grupları `tv-yabanci.m3u` içine ayrıldı.
+- Üstte yalnızca zarf ikonu bulunur; dokununca `nuyaneren00@gmail.com` bağlantısı gösterilir, bağlantı Gmail veya varsayılan e-posta uygulamasında alıcı alanı doldurulmuş yeni ileti açar.
+- TV ekranında özel tam ekran oynatıcı bulunur.
 
-## Content copied from the supplied archive
+## Android Auto ve ekran kapalıyken çalışma
+- Android Auto, `MediaLibraryService` üzerinden Tüm Radyolar, Türkiye Radyoları ve Kürtçe Radyolar klasörlerini gösterir.
+- Android Auto'nun medya arama özelliği radyo adlarını/kategori metinlerini arar.
+- Ses oynatma `MediaLibraryService` içinde yaşar; Android Auto'ya bağlandıktan sonra telefon ekranı kapansa da radyo sesi hizmet üzerinden sürer. Android işletim sistemi, güç tasarrufu veya bağlantı kesilmesi yine yayını etkileyebilir.
+- Android Auto'nun araç ekranı telefon uygulamasının keyfî/aynı Activity arayüzünü yansıtmaz; sistemin sürüşe uygun medya gezinme arayüzünü oluşturur.
+- **Android Auto video oynatmayı desteklemez.** Google'ın güncel araç uygulaması kategori tablosunda Android Auto için medya kategorisi sesle sınırlıdır; video uygulaması Android Automotive OS'te ve araç park halindeyken desteklenir. Bu nedenle TV/film araç ekranına veya sürüşte video moduna eklenmedi. Telefon uygulamasında TV/film kataloğu ve tam ekran oynatıcı durur.
 
-- `radyolar-turkiye.m3u` — 126 radio entries from the supplied `radyolar.m3u`.
-- `tv-turkiye.m3u` — 165 TV entries after separating the entries labelled `Film` and moving `TRT Kurdî` to the Kurdish TV list.
-- `film-kanallari.m3u` — 6 entries whose original `group-title` was `Film` (Tabii TV, Film Screen HD, Cinex TV, Dizi TV, İsviçre TV and SDM Sinema).
-- `kurtce-radyolar.m3u` — the separate Kurdish radio list already present in this project.
-- `kurtce-tv.m3u` — the separate Kurdish TV list already present in this project.
-- `radyolar-orijinal.m3u` and `turk-tv-kanallari-orijinal.m3u` — original supplied playlist files retained in the project unchanged for reference.
-- `radyolar-tum-kanallar-kaynak.m3u` and `tv-tum-kanallar-kaynak.m3u` — complete source playlist copies retained for reference.
+## Sesli asistan
+- Mikrofon düğmesine dokunup yalnızca `Hey` veya `Muer` derseniz asistan `Sizi dinliyorum Efendim` diye cevap verir ve komut için yeniden dinler.
+- Mikrofon düğmesine bastıktan sonra `TRT 1 aç`, `Türkiye radyolarını aç`, `arabam nerede` gibi komutları Hey/Muer demeden doğrudan söyleyebilirsiniz.
+- Uygulama kapalıyken sürekli arka planda özel uyanma kelimesi dinlemez. Android Auto sesli araması, MediaLibraryService araması üzerinden çalışır; standart Android Auto/Google Assistant davranışına bağlıdır.
 
-**Important:** the uploaded archive contained playlists, not downloaded movie/video files. The six entries in `film-kanallari.m3u` are channels/streams labelled as Film in the source playlist, not standalone film files. A user can add another M3U playlist from the Film section.
+## Her değişiklikte sürüm güncellemesi
+- `main` veya `master` dalına her push geldiğinde GitHub Actions yeni `2.0.RUN_NUMBER` sürümünü üretir.
+- Aynı çalışmada `MuerTV.apk` adlı GitHub Release varlığı yayımlanır.
+- Uygulama açılırken/ön plana dönerken GitHub Releases son sürümünü kontrol eder; daha yeni tag bulunursa tek `Güncelle` eylemiyle APK indirilip Android paket yükleyicisine aktarılır.
+- Güncellemenin eski sürümün üzerine kurulabilmesi için aynı uygulama kimliği (`com.muertv.app`), artan versionCode ve aynı imza sertifikası gerekir.
+- Bu paket, test/sideload amaçlı aynı debug keystore'u kullanır. Önceki Actions APK'ları her koşuda değişen varsayılan debug anahtarıyla imzalanmışsa, bu sabit anahtarlı sürüme ilk geçişte eski uygulamayı bir kez kaldırıp yeni APK'yı yüklemek gerekebilir. Bu sabit imza sonrasındaki bu depodan gelen sürümler birbirinin üzerine güncellenebilir. Play Store için bu debug imzası kullanılmamalıdır.
 
-Some stream URLs may stop working or become unavailable because they are controlled by their publishers. The app does not guarantee that third-party streams will remain online.
+## GitHub Actions
+1. ZIP'i açın, `MuerTV-GitHub` içeriğini depoda kök dizine yükleyin.
+2. `.github/workflows/build.yml` dosyasını da yüklediğinizi kontrol edin. Gizli klasör görünmezse GitHub web arayüzünde tam yol ile dosyayı elle oluşturun.
+3. `Actions` içinde `Build Muer TV APK` işlemini izleyin.
+4. Debug APK `MuerTV-debug-apk` yapıtında, otomatik güncelleme APK'sı GitHub Releases bölümünde `MuerTV.apk` olarak bulunur.
 
-## Features
+## Kullanıcıya ait dosyalar
+- `radyolar-turkiye.m3u`, `kurtce-radyolar.m3u`
+- `tv-turkiye.m3u`, `tv-yabanci.m3u`, `kurtce-tv.m3u`, `film-kanallari.m3u`
+- Orijinal kaynak listeler ayrıca korunur.
 
-- Separate Kurdish and Türkiye radio sections.
-- Separate Kurdish TV, Türkiye TV and Film channels sections.
-- M3U import and URL-based playlist refresh for each section.
-- Inline TV playback and a dedicated landscape full-screen player for direct video streams.
-- Voice assistant: tap the microphone, say **“Muer”**, hear **“Sizi dinliyorum Efendim”**, then say a supported command. This uses Android's speech-recognition service while the app is in use; it does not keep the microphone open in the background.
-- Saved parking location, map link and spoken location summary.
-- Animated Contributors section in Settings with Kenan Nuyan and Eren Nuyan.
-- Android Auto media browsing for radio audio only. Video/film playback is not exposed on the car display.
-- GitHub Actions workflow to build a debug APK.
-
-## Build APK with GitHub Actions
-
-1. Upload the contents of this folder to the root of a GitHub repository.
-2. Ensure `.github/workflows/build.yml` is present. If GitHub's web uploader skips hidden folders, create the file manually using the exact path `.github/workflows/build.yml` and paste the workflow from this project.
-3. Open **Actions** and select **Build Muer TV APK**.
-4. After the workflow succeeds, download the `MuerTV-debug-apk` artifact. It contains `app-debug.apk`.
-
-The project uses Java 17, Gradle 8.11.1, Android API 36 and Build Tools 36.0.0. `targetSdk` remains 35; only `compileSdk` is 36.
-
-## Configure in-app update checking
-
-The app checks the latest public GitHub Release. Before using the update feature, edit:
-
-`app/src/main/java/com/muertv/app/UpdateConfig.kt`
-
-Set `GITHUB_OWNER` to the GitHub account/organization and `GITHUB_REPO` to the exact repository name. Example only:
-
-```kotlin
-const val GITHUB_OWNER = "your-github-account"
-const val GITHUB_REPO = "MuerTV"
-```
-
-To publish an update, create a GitHub Release with a newer version tag (for example `v1.1.1`) and attach the APK file named **`MuerTV.apk`**. The app compares the release tag to its installed `versionName`, displays **Yeni versiyon var** and has a single **Güncelle** action. The user still confirms Android's package-installer prompt.
-
-**Signing requirement:** Android only installs an update over an existing app when the APK uses the same signing certificate as the installed version. For reliable in-app updates, create and keep one private release keystore, configure it as GitHub Actions secrets, and sign every release with that same key. Do not commit a private keystore or passwords into a public repository. Debug APKs produced by different GitHub-hosted runners may use different debug keys and therefore may need to be uninstalled before replacing them with another debug build.
-
-## Voice assistant privacy
-
-The assistant opens Android speech recognition only after the user taps the microphone and grants microphone permission. It does not continuously listen for the wake word when the app is closed or in the background.
-
-## Android Auto
-
-The media session publishes Kurdish and Türkiye radio folders for audio playback. TV and film video are intentionally kept on the phone; Android Auto's media UI is not a general-purpose video player.
+Yayınların çevrimiçi kalması yayın sağlayıcılarına bağlıdır. M3U listeleri üçüncü taraf kaynaklardan geldiği için her kanalın her zaman çalışacağı garanti edilemez.
