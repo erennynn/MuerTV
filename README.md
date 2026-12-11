@@ -1,4 +1,4 @@
-# Muer TV 2.0.8 — Android / Android Auto
+# Muer TV 2.0.7 — Android / Android Auto
 
 ## Arayüz ve içerik
 - Telefon uygulamasında ayrı kategoriler: Kürtçe Radyo, Türkiye Radyoları, Tüm Radyolar, Kürtçe TV, Türkiye TV, Yabancı TV ve Film Kanalları.
