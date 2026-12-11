@@ -1035,7 +1035,7 @@ class MainActivity : AppCompatActivity() {
         setHintTextColor(muted)
         setTextColor(white)
         textSize = 14f
-        singleLine = true
+        setSingleLine(true)
         setPadding(dp(14), dp(8), dp(14), dp(8))
         background = rounded(panel, 14)
         inputType = InputType.TYPE_CLASS_TEXT
