@@ -2,6 +2,14 @@ package com.muertv.app
 
 import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import java.net.HttpURLConnection
+import java.net.URL
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -38,6 +46,7 @@ class TvPlayerActivity : AppCompatActivity() {
             return
         }
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+        val logoUrl = intent.getStringExtra(EXTRA_LOGO)
         val root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
         val view = PlayerView(this).apply {
             useController = true
@@ -45,6 +54,34 @@ class TvPlayerActivity : AppCompatActivity() {
             setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
         }
         root.addView(view, FrameLayout.LayoutParams(-1, -1))
+        val channelBadge = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 8, 16, 8)
+            background = GradientDrawable().apply { setColor(0x99000000.toInt()); cornerRadius = 22f }
+        }
+        val logo = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE }
+        logo.setImageResource(R.drawable.muertv_default_logo)
+        channelBadge.addView(logo, LinearLayout.LayoutParams(52, 52))
+        channelBadge.addView(TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setPadding(12, 0, 0, 0)
+        })
+        root.addView(channelBadge, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(18, 18, 0, 0) })
+        if (!logoUrl.isNullOrBlank() && (logoUrl.startsWith("https://") || logoUrl.startsWith("http://"))) {
+            Thread {
+                try {
+                    val connection = URL(logoUrl).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 5000
+                    connection.readTimeout = 7000
+                    val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                    connection.disconnect()
+                    if (bitmap != null) runOnUiThread { if (!isFinishing) logo.setImageBitmap(bitmap) }
+                } catch (_: Exception) { }
+            }.start()
+        }
         val close = TextView(this).apply {
             text = "✕"
             textSize = 22f
@@ -76,5 +113,6 @@ class TvPlayerActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "muer_tv_url"
         const val EXTRA_TITLE = "muer_tv_title"
+        const val EXTRA_LOGO = "muer_tv_logo"
     }
 }

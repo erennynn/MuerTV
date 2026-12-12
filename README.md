@@ -1,4 +1,4 @@
-# Muer TV 2.0.7 — Android / Android Auto
+# Muer TV 2.0 — Android / Android Auto
 
 ## Arayüz ve içerik
 - Telefon uygulamasında ayrı kategoriler: Kürtçe Radyo, Türkiye Radyoları, Tüm Radyolar, Kürtçe TV, Türkiye TV, Yabancı TV ve Film Kanalları.
@@ -33,4 +33,25 @@
 3. `Actions` içinde `Build Muer TV APK` işlemini izleyin.
 4. Debug APK `MuerTV-debug-apk` yapıtında, otomatik güncelleme APK'sı GitHub Releases bölümünde `MuerTV.apk` olarak bulunur.
 
+## Kullanıcıya ait dosyalar
+- `radyolar-turkiye.m3u`, `kurtce-radyolar.m3u`
+- `tv-turkiye.m3u`, `tv-yabanci.m3u`, `kurtce-tv.m3u`, `film-kanallari.m3u`
+- Orijinal kaynak listeler ayrıca korunur.
+
 Yayınların çevrimiçi kalması yayın sağlayıcılarına bağlıdır. M3U listeleri üçüncü taraf kaynaklardan geldiği için her kanalın her zaman çalışacağı garanti edilemez.
+
+
+## 2.1 arayüz güncellemesi
+
+- Ana ekran Radyo, TV ve Filmler için üç sade kategori kutusuna ayrıldı.
+- Alt gezinme çubuğunda yalnızca seçili bölüm mavi renkle vurgulanır.
+- Destek düğmesi artık zarf simgesi; adres `nanek9225@gmail.com`.
+- Ayarlar ekranından içerik dosyası adları kaldırıldı.
+- M3U `tvg-logo` / `logo` bilgileri oynatıcıya taşınır; logo yoksa Muer TV logosu kullanılır.
+- Radyo ekranında seçilen istasyonun logosu ve adıyla şimdi çalıyor kartı gösterilir.
+- TV / film oynatıcısında kanal logosu ve adı görünür; tam ekran oynatıcıda da logo aktarılır.
+- GitHub Actions sürüm hattı 2.1.x olarak yükseltildi.
+
+## Araç ekranı notu
+
+Android Auto medya deneyimi radyo ve diğer ses içerikleri için tasarlanmıştır. Video/film görüntüsünü Android Auto'da sürüş sırasında göstermeye yönelik bir özellik eklenmemiştir. Video kategorileri telefon uygulamasında açılır. Android Automotive OS için park halindeki video uygulaması ayrı bir dağıtım ve uyumluluk çalışması gerektirir.

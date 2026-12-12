@@ -7,7 +7,8 @@ import android.net.Uri
 data class StreamEntry(
     val name: String,
     val url: String,
-    val group: String = ""
+    val group: String = "",
+    val logo: String? = null
 ) {
     val id: String get() = name.lowercase().replace(Regex("[^a-z0-9]+"), "_") + "_" + url.hashCode().toUInt().toString(16)
 }
@@ -17,6 +18,7 @@ object M3uParser {
         val result = mutableListOf<StreamEntry>()
         var name = ""
         var group = ""
+        var logo: String? = null
         text.removePrefix("\uFEFF").lineSequence().forEach { raw ->
             val line = raw.trim()
             when {
@@ -24,13 +26,16 @@ object M3uParser {
                     name = line.substringAfterLast(',').trim().ifBlank { "İsimsiz yayın" }
                     group = Regex("group-title=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
                         .find(line)?.groupValues?.getOrNull(1).orEmpty()
+                    logo = Regex("(?:tvg-logo|logo)=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
+                        .find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
                 }
                 line.isNotBlank() && !line.startsWith("#") -> {
                     if (name.isNotBlank() && (line.startsWith("http://") || line.startsWith("https://"))) {
-                        result.add(StreamEntry(name, line, group))
+                        result.add(StreamEntry(name, line, group, logo))
                     }
                     name = ""
                     group = ""
+                    logo = null
                 }
             }
         }

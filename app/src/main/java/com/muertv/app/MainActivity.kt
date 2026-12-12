@@ -34,6 +34,7 @@ import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
 import android.graphics.Paint
+import android.graphics.BitmapFactory
 import android.provider.Settings
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -82,6 +83,10 @@ class MainActivity : AppCompatActivity() {
     private var tvPlayer: ExoPlayer? = null
     private var tvPlayerView: PlayerView? = null
     private var currentRadioName: String = "Henüz radyo seçilmedi"
+    private var currentRadioLogo: String? = null
+    private var radioCatalogMode: String = "all"
+    private val navButtons = mutableListOf<MaterialButton>()
+    private var activeNavIndex: Int = -1
     private var radioKurdishMode = true
     private var importTarget = MuerCatalog.KEY_RADIO_KURDISH
     private var tts: TextToSpeech? = null
@@ -163,9 +168,16 @@ class MainActivity : AppCompatActivity() {
         heading.addView(label("Muer TV", 24, white, true))
         heading.addView(label("Radyo • TV • Film • Araç modu", 12, muted, false))
         header.addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val support = button("✉", false) { showSupportDialog() }
-        support.minWidth = dp(44)
-        support.contentDescription = "Destek"
+        val support = ImageView(this).apply {
+            setImageResource(R.drawable.ic_support)
+            imageTintList = android.content.res.ColorStateList.valueOf(cyan)
+            contentDescription = "Destek"
+            background = rounded(panel, 14)
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showSupportDialog() }
+        }
         header.addView(support, LinearLayout.LayoutParams(dp(46), dp(46)).apply { setMargins(0, 0, dp(6), 0) })
         val voice = button("🎙", true) { startVoiceInput() }
         voice.minWidth = dp(54)
@@ -181,17 +193,21 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(6), dp(6), dp(6), dp(8))
             setBackgroundColor(Color.rgb(11, 18, 35))
         }
-        listOf("Radyo", "TV", "Filmler", "Arabam", "Ayarlar").forEachIndexed { i, title ->
-            nav.addView(button(title, i == 0) {
+        listOf("📻 Radyo", "📺 TV", "🎬 Filmler", "📍 Arabam", "⚙ Ayarlar").forEachIndexed { i, title ->
+            val item = button(title, false) {
+                setActiveNavigation(i)
                 when (i) {
-                    0 -> showRadio(true)
-                    1 -> showTv()
+                    0 -> showRadioCatalog("all")
+                    1 -> showTvCategories()
                     2 -> showMovies()
                     3 -> showCar()
                     else -> showSettings()
                 }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            }
+            navButtons.add(item)
+            nav.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
+        setActiveNavigation(-1)
         root.addView(nav)
         setContentView(root)
     }
@@ -211,19 +227,51 @@ class MainActivity : AppCompatActivity() {
 
     private fun showHome() {
         releaseTvPlayer()
+        setActiveNavigation(-1)
         val column = pageColumn()
         addText(column, "Muer TV'ye hoş geldin", 22, white, true)
-        addText(column, "Türkiye ve Kürtçe radyo, canlı TV, film kanalları ve yol yardımcıları tek yerde.", 14, muted)
-        addFeature(column, "📻  Kürtçe radyo", "Kürtçe istasyonlar") { showRadio(true) }
-        addFeature(column, "📻  Türkiye radyoları", "Yüklediğin dosyadaki 126 radyo kaydı") { showRadio(false) }
-        addFeature(column, "📺  Kürtçe TV", "Kürtçe yayın listesi") { showTv() }
-        addFeature(column, "📺  Türkiye TV", "Ulusal, haber, spor, müzik ve diğer gruplar") { showTurkishTv() }
-        addFeature(column, "🌍  Yabancı TV", "Kaynak listedeki yurt dışı yayınları") { showForeignTv() }
-        addFeature(column, "🎬  Film kanalları", "Kaynak dosyada Film grubunda bulunan yayınlar") { showMovies() }
-        addFeature(column, "📍  Arabam nerede?", "Park ettiğin konumu kaydet ve haritada aç") { showCar() }
-        addFeature(column, "🎙  Muer sesli asistan", "Mikrofonu aç, Muer diye seslen ve komut ver") { showAssistant() }
-        addText(column, "Araç modu", 18, cyan, true)
-        addText(column, "Android Auto'da tüm radyo listeleri, klasörler ve sesli arama bulunur. Telefon ekranı kapansa da radyo, medya servisi üzerinden çalmaya devam eder. TV ve film video oynatımı araç ekranında sunulmaz.", 13, muted)
+        addText(column, "Ne izlemek veya dinlemek istersin?", 14, muted)
+
+        val categories = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        categories.addView(categoryTile("📻", "Radyo", "Türkiye • Kürtçe") { showRadioCatalog("all") },
+            LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(0, 0, dp(5), 0) })
+        categories.addView(categoryTile("📺", "TV", "Türkiye • Kürtçe • Dünya") { showTvCategories() },
+            LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(5), 0, dp(5), 0) })
+        categories.addView(categoryTile("🎬", "Filmler", "Film kanalları") { showMovies() },
+            LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(5), 0, 0, 0) })
+        column.addView(categories)
+
+        addText(column, "Hızlı erişim", 17, cyan, true)
+        addFeature(column, "📍  Arabam nerede?", "Park ettiğin yeri kaydet ve haritada aç") { showCar() }
+        addFeature(column, "🎙  Sesli asistan", "Hey veya Muer diyerek komut ver") { showAssistant() }
+        addText(column, "Araç modu", 16, cyan, true)
+        addText(column, "Android Auto'da radyo ve sesli medya kullanılır. TV ve film videoları sürüş sırasında araç ekranında açılmaz.", 12, muted)
+    }
+
+    private fun categoryTile(icon: String, title: String, subtitle: String, action: () -> Unit): View {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(12), dp(6), dp(10))
+            background = rounded(panel, 18)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        tile.addView(label(icon, 31, white, true).apply { gravity = Gravity.CENTER })
+        tile.addView(label(title, 14, white, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(7), 0, 0) })
+        tile.addView(label(subtitle, 10, muted, false).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
+        return tile
+    }
+
+    private fun setActiveNavigation(index: Int) {
+        activeNavIndex = index
+        navButtons.forEachIndexed { i, item ->
+            val selected = i == index
+            item.backgroundTintList = android.content.res.ColorStateList.valueOf(if (selected) cyan else panel)
+            item.setTextColor(if (selected) Color.rgb(5, 16, 30) else white)
+            item.alpha = if (selected) 1f else 0.82f
+        }
     }
 
     private fun showRadio(kurdishOnly: Boolean) = showRadioCatalog(if (kurdishOnly) "kurdish" else "turkey")
@@ -232,7 +280,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showRadioCatalog(mode: String) {
         releaseTvPlayer()
+        radioCatalogMode = mode
         radioKurdishMode = mode == "kurdish"
+        setActiveNavigation(0)
         val column = pageColumn()
         val title = when (mode) { "all" -> "📻 Tüm Radyolar"; "kurdish" -> "🟣 Kürtçe Radyo"; else -> "🔵 Türkiye Radyoları" }
         addText(column, title, 22, white, true)
@@ -287,11 +337,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun addNowPlaying(column: LinearLayout) {
         val row = rowCard()
+        val artwork = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(Color.rgb(8, 13, 27), 12)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+        loadChannelLogo(artwork, currentRadioLogo)
+        row.addView(artwork, LinearLayout.LayoutParams(dp(58), dp(58)))
         val text = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), 0, dp(8)) }
         text.addView(label("Şimdi çalıyor", 11, cyan, true))
         text.addView(label(currentRadioName, 14, white, true))
+        text.addView(label("Radyo oynatıcısı", 10, muted, false))
         row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(button("Duraklat", false) { controller?.pause() }, LinearLayout.LayoutParams(dp(108), dp(44)))
+        row.addView(button("Duraklat", false) { controller?.pause() }, LinearLayout.LayoutParams(dp(96), dp(44)))
         column.addView(row)
     }
 
@@ -310,6 +368,8 @@ class MainActivity : AppCompatActivity() {
                     androidx.media3.common.MediaMetadata.Builder()
                         .setTitle(station.name)
                         .setArtist("Muer TV • Radyo")
+                        .setArtworkUri(Uri.parse(station.logo?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                            ?: "android.resource://$packageName/${R.drawable.muertv_default_logo}"))
                         .setIsBrowsable(false)
                         .setIsPlayable(true)
                         .build()
@@ -319,13 +379,26 @@ class MainActivity : AppCompatActivity() {
             mediaController.prepare()
             mediaController.play()
             currentRadioName = station.name
+            currentRadioLogo = station.logo
             toast("Açılıyor: ${station.name}")
+            showRadioCatalog(radioCatalogMode)
         } catch (error: Exception) {
             toast("Yayın açılamadı: ${error.localizedMessage ?: "bağlantı hatası"}")
         }
     }
 
     private fun showTv() = showTvCatalog("🟣 Kürtçe TV", MuerCatalog.tvKurdish(this), MuerCatalog.KEY_TV, "Kürtçe TV")
+
+    private fun showTvCategories() {
+        releaseTvPlayer()
+        setActiveNavigation(1)
+        val column = pageColumn()
+        addText(column, "TV kategorileri", 22, white, true)
+        addText(column, "Bir yayın grubu seç.", 13, muted)
+        addFeature(column, "🟣 Kürtçe TV", "Kürtçe yayınlar ve resmî canlı yayın sayfaları") { showTv() }
+        addFeature(column, "🇹🇷 Türkiye TV", "Ulusal, haber, spor, müzik ve diğer kanallar") { showTurkishTv() }
+        addFeature(column, "🌍 Yabancı TV", "Yurt dışı yayın grupları") { showForeignTv() }
+    }
 
     private fun showTurkishTv() = showTvCatalog("🔵 Türkiye TV", MuerCatalog.tvTurkish(this), MuerCatalog.KEY_TV_TURKISH, "Türkiye TV")
 
@@ -335,6 +408,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTvCatalog(title: String, channels: List<StreamEntry>, targetKey: String, description: String) {
         activeTvTarget = targetKey
+        setActiveNavigation(if (targetKey == MuerCatalog.KEY_MOVIES) 2 else 1)
         releaseTvPlayer()
         val column = pageColumn()
         addText(column, title, 22, white, true)
@@ -432,8 +506,16 @@ class MainActivity : AppCompatActivity() {
         }
         releaseTvPlayer()
         val column = pageColumn()
-        addText(column, channel.name, 20, white, true)
-        addText(column, "TV yayını telefon ekranında oynatılır. Android Auto ekranına video aktarılmaz.", 12, muted)
+        val playerHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val channelLogo = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; background = rounded(panel, 12); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        loadChannelLogo(channelLogo, channel.logo)
+        playerHeader.addView(channelLogo, LinearLayout.LayoutParams(dp(66), dp(66)))
+        val channelTitle = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        channelTitle.addView(label(channel.name, 20, white, true))
+        channelTitle.addView(label(channel.group.ifBlank { "Muer TV oynatıcı" }, 12, muted, false))
+        playerHeader.addView(channelTitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        column.addView(playerHeader)
+        addText(column, "TV ve film videoları telefon ekranında oynatılır. Android Auto'da video oynatma desteklenmez.", 12, muted)
         val playerView = PlayerView(this).apply {
             useController = true
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -452,6 +534,7 @@ class MainActivity : AppCompatActivity() {
             val intent = Intent(this, TvPlayerActivity::class.java)
                 .putExtra(TvPlayerActivity.EXTRA_URL, channel.url)
                 .putExtra(TvPlayerActivity.EXTRA_TITLE, channel.name)
+                .putExtra(TvPlayerActivity.EXTRA_LOGO, channel.logo)
             startActivity(intent)
         })
         column.addView(button("TV listesine dön", false) { refreshContent(activeTvTarget) })
@@ -460,7 +543,12 @@ class MainActivity : AppCompatActivity() {
     private fun showTvWebPage(channel: StreamEntry) {
         releaseTvPlayer()
         val column = pageColumn()
-        addText(column, channel.name, 20, white, true)
+        val webHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val channelLogo = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; background = rounded(panel, 12); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        loadChannelLogo(channelLogo, channel.logo)
+        webHeader.addView(channelLogo, LinearLayout.LayoutParams(dp(62), dp(62)))
+        webHeader.addView(label(channel.name, 20, white, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(12), 0, 0, 0) })
+        column.addView(webHeader)
         addText(column, "Resmî canlı yayın sayfası", 12, muted)
         column.addView(button("Tam ekran için tarayıcıda aç", true) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(channel.url))) } catch (_: Exception) { toast("Bağlantı açılamadı") }
@@ -475,6 +563,27 @@ class MainActivity : AppCompatActivity() {
         }
         column.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(520)))
         column.addView(button("TV listesine dön", false) { refreshContent(activeTvTarget) })
+    }
+
+    private fun loadChannelLogo(view: ImageView, logoUrl: String?) {
+        view.setImageResource(R.drawable.muertv_default_logo)
+        val url = logoUrl?.trim().orEmpty()
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return
+        view.tag = url
+        Thread {
+            try {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                connection.connectTimeout = 5000
+                connection.readTimeout = 7000
+                connection.instanceFollowRedirects = true
+                connection.setRequestProperty("User-Agent", "MuerTV-Android")
+                val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                connection.disconnect()
+                if (bitmap != null) runOnUiThread {
+                    if (view.tag == url && !isFinishing) view.setImageBitmap(bitmap)
+                }
+            } catch (_: Exception) { /* Muer TV logo remains as the fallback. */ }
+        }.start()
     }
 
     private fun showM3uUrlDialog(targetKey: String) {
@@ -536,6 +645,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCar() {
         releaseTvPlayer()
+        setActiveNavigation(3)
         val column = pageColumn()
         addText(column, "Arabam nerede?", 22, white, true)
         addText(column, "Park ettiğin yeri kaydet. Daha sonra son kayıtlı noktayı sesli dinle veya haritada aç.", 13, muted)
@@ -832,17 +942,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSupportDialog() {
         val email = TextView(this).apply {
-            text = "nuyaneren00@gmail.com"
+            text = "nanek9225@gmail.com"
             textSize = 17f
             setTextColor(cyan)
             paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
             setPadding(dp(24), dp(18), dp(24), dp(18))
             setOnClickListener {
-                val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:nuyaneren00@gmail.com?subject=Muer%20TV%20Destek"))
+                val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:nanek9225@gmail.com?subject=Muer%20TV%20Destek"))
                 val gmail = mail.setPackage("com.google.android.gm")
                 try {
                     if (gmail.resolveActivity(packageManager) != null) startActivity(gmail)
-                    else startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:nuyaneren00@gmail.com?subject=Muer%20TV%20Destek")))
+                    else startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:nanek9225@gmail.com?subject=Muer%20TV%20Destek")))
                 } catch (_: Exception) { toast("E-posta uygulaması bulunamadı") }
             }
         }
@@ -855,6 +965,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSettings() {
         releaseTvPlayer()
+        setActiveNavigation(4)
         val column = pageColumn()
         addText(column, "Ayarlar", 22, white, true)
         addText(column, "Uygulama bilgileri ve güncellemeler", 13, muted)
@@ -862,13 +973,7 @@ class MainActivity : AppCompatActivity() {
         addText(column, "Muer TV sürümü: $version", 15, cyan, true)
         column.addView(button("Yeni sürüm var mı?", true) { checkForUpdates(true) })
         column.addView(button("Katkıda bulunanlar", false) { showContributors() })
-        addText(column, "İçerik dosyaları", 17, cyan, true)
-        addText(column, "radyolar-turkiye.m3u • Türkiye radyo listesi", 13, white)
-        addText(column, "tv-turkiye.m3u • Türkiye kanalları ve tür grupları", 13, white)
-        addText(column, "tv-yabanci.m3u • Yurt dışı kanalları", 13, white)
-        addText(column, "kurtce-radyolar.m3u ve kurtce-tv.m3u • Kürtçe yayınlar", 13, white)
-        addText(column, "film-kanallari.m3u • Film grubu yayınları", 13, white)
-        addText(column, "Güncelleme bildirimi, GitHub Releases bölümünde daha yeni sürüm ve MuerTV.apk bulunduğunda gösterilir.", 12, muted)
+        addText(column, "Yeni sürüm bulunduğunda burada ve uygulama açılışında bildirim gösterilir.", 12, muted)
     }
 
     private fun showContributors() {

@@ -3,8 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val ciVersionCode = providers.gradleProperty("ciVersionCode").orNull?.toIntOrNull() ?: 1002
-val ciVersionName = providers.gradleProperty("ciVersionName").orNull ?: "2.0.0"
+val ciVersionCode = providers.gradleProperty("ciVersionCode").orNull?.toIntOrNull() ?: 1100
+val ciVersionName = providers.gradleProperty("ciVersionName").orNull ?: "2.1.0"
 val githubRepository = System.getenv("GITHUB_REPOSITORY") ?: ""
 
 android {

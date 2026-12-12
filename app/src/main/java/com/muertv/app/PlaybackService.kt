@@ -2,6 +2,7 @@ package com.muertv.app
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -157,6 +158,8 @@ class PlaybackService : MediaLibraryService() {
             MediaMetadata.Builder()
                 .setTitle(entry.name)
                 .setArtist(if (MuerCatalog.radiosKurdish(this).any { it.id == entry.id }) "Kürtçe Radyo" else "Türkiye Radyosu")
+                .setArtworkUri(Uri.parse(entry.logo?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    ?: "android.resource://$packageName/${R.drawable.muertv_default_logo}"))
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
                 .build()
