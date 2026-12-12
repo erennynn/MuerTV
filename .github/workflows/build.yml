@@ -46,8 +46,8 @@ jobs:
         id: version
         shell: bash
         run: |
-          echo "version_name=2.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          echo "version_code=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+          echo "version_name=2.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "version_code=$((1100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
 
       - name: APK oluştur (sabit imza)
         run: >-
